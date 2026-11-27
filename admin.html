@@ -34,7 +34,6 @@
   .stat .num { font-size: 1.8rem; font-weight: 800; margin-top: 4px; }
   input, button { font: inherit; border-radius: 10px; padding: 10px 14px; }
   input { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); outline: none; }
-  input:focus { border-color: var(--primary); }
   button { background: var(--primary); color: #fff; border: 0; font-weight: 700; cursor: pointer; }
   button.secondary { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
   button.danger { background: var(--danger); padding: 6px 11px; font-size: 0.82rem; }
@@ -59,7 +58,7 @@
       <div class="muted" id="today">Boshqaruv markazi</div>
     </div>
     <div style="display:flex;gap:8px;">
-      <a href="index.html" class="secondary" style="padding:10px 14px;border-radius:10px;">← Saytga qaytish</a>
+      <a href="qr.html" class="secondary" style="padding:10px 14px;border-radius:10px;">QR Kodlar</a>
       <button class="secondary hidden" id="refreshBtn">Yangilash</button>
       <button class="secondary hidden" id="logout">Chiqish</button>
     </div>
@@ -67,7 +66,7 @@
 
   <section id="login" class="card" style="max-width:440px;margin:40px auto;">
     <h2>Admin kirish</h2>
-    <p class="muted" style="margin-bottom:14px;">Code.gs ichida belgilangan admin parolini kiriting.</p>
+    <p class="muted" style="margin-bottom:14px;">Admin parolini kiriting.</p>
     <form id="loginForm" style="display:flex;gap:8px;">
       <input id="password" type="password" placeholder="Admin paroli" style="flex:1;" required>
       <button>Kirish</button>
@@ -110,8 +109,9 @@
 
 <script>
 const API_URL = 'https://script.google.com/macros/s/AKfycbxsUHI8MUJaNRawjKb1Be56xoGEHSuj3gOBTmasPN23hJDzessEKqFDi3Vx0X-v1SNH/exec';
+const ADMIN_TOKEN_KEY = 'vibes_admin_token';
 const $ = id => document.getElementById(id);
-let adminToken = '';
+let adminToken = sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
 let cachedUsers = [];
 
 async function api(action, data = {}) {
@@ -207,8 +207,15 @@ function render(d) {
 async function refresh() {
   const d = await api('adminData', { adminToken });
   if (d.auth === false) { logout(); return; }
-  if (d.ok) render(d);
-  else $('msg').textContent = d.message || 'Xatolik';
+  if (d.ok) {
+    $('login').classList.add('hidden');
+    $('dashboard').classList.remove('hidden');
+    $('logout').classList.remove('hidden');
+    $('refreshBtn').classList.remove('hidden');
+    render(d);
+  } else {
+    $('msg').textContent = d.message || 'Xatolik';
+  }
 }
 
 async function closeSession(row) {
@@ -220,10 +227,8 @@ async function closeSession(row) {
 
 function logout() {
   adminToken = '';
-  $('dashboard').classList.add('hidden');
-  $('logout').classList.add('hidden');
-  $('refreshBtn').classList.add('hidden');
-  $('login').classList.remove('hidden');
+  sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  location.href = 'index.html';
 }
 
 $('searchUser').oninput = e => {
@@ -237,11 +242,8 @@ $('loginForm').onsubmit = async e => {
   const r = await api('adminLogin', { password: $('password').value });
   if (r.ok) {
     adminToken = r.token;
+    sessionStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
     $('password').value = '';
-    $('login').classList.add('hidden');
-    $('dashboard').classList.remove('hidden');
-    $('logout').classList.remove('hidden');
-    $('refreshBtn').classList.remove('hidden');
     await refresh();
   } else {
     $('loginNote').textContent = r.message;
@@ -260,6 +262,8 @@ $('export').onclick = () => {
   a.download = 'vibes-azolar.csv';
   a.click();
 };
+
+if (adminToken) refresh();
 </script>
 </body>
 </html>
