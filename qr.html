@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vibes Room — QR Kodlar</title>
+<style>
+  body { font-family: system-ui, -apple-system, sans-serif; background: #f3f4f8; color: #111827; margin: 0; padding: 20px; }
+  .toolbar { max-width: 800px; margin: 0 auto 20px; background: #fff; padding: 16px; border-radius: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input { flex: 1; min-width: 240px; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 10px; font: inherit; }
+  button { padding: 10px 18px; border: 0; border-radius: 10px; background: #4f46e5; color: #fff; font-weight: 700; cursor: pointer; }
+  .grid { max-width: 800px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .poster { background: #fff; border-radius: 20px; padding: 32px 24px; text-align: center; border: 3px solid #e5e7eb; }
+  .poster.in { border-color: #10b981; }
+  .poster.out { border-color: #ef4444; }
+  .tag { display: inline-block; padding: 6px 16px; border-radius: 999px; font-weight: 800; font-size: 0.95rem; margin-bottom: 12px; }
+  .in .tag { background: #d1fae5; color: #065f46; }
+  .out .tag { background: #fee2e2; color: #991b1b; }
+  h2 { margin: 8px 0; font-size: 1.8rem; }
+  img { width: 250px; height: 250px; margin: 16px auto; display: block; }
+  .url { font-size: 0.78rem; color: #6b7280; word-break: break-all; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .toolbar { display: none; }
+    .grid { display: block; }
+    .poster { page-break-after: always; border-width: 4px; margin: 20px auto; max-width: 520px; }
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <input id="baseUrl" placeholder="Sayt manzili (masalan: https://login.github.io/vibes-room/)">
+    <button onclick="renderQR()">Yangilash</button>
+    <button onclick="window.print()" style="background:#111827;">🖨️ Chop etish</button>
+  </div>
+
+  <div class="grid">
+    <div class="poster in">
+      <div class="tag">VIBES ROOM · DAVOMAT</div>
+      <h2>📥 XONAGA KIRISH</h2>
+      <p>Telefon kamerasi bilan skanerlang va kirishni qayd eting</p>
+      <img id="qrIn" alt="Kirish QR">
+      <div class="url" id="urlIn"></div>
+    </div>
+
+    <div class="poster out">
+      <div class="tag">VIBES ROOM · DAVOMAT</div>
+      <h2>📤 XONADAN CHIQISH</h2>
+      <p>Xonani tark etishdan oldin skanerlang — vaqtingiz hisoblanadi</p>
+      <img id="qrOut" alt="Chiqish QR">
+      <div class="url" id="urlOut"></div>
+    </div>
+  </div>
+
+<script>
+const input = document.getElementById('baseUrl');
+const autoBase = location.href.replace(/qr\.html.*$/i, '');
+input.value = autoBase.startsWith('http') ? autoBase : '';
+
+function renderQR() {
+  let base = input.value.trim();
+  if (!base) return;
+  if (!base.endsWith('/')) base += '/';
+  const linkIn = base + '?a=in';
+  const linkOut = base + '?a=out';
+  document.getElementById('urlIn').textContent = linkIn;
+  document.getElementById('urlOut').textContent = linkOut;
+  document.getElementById('qrIn').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' + encodeURIComponent(linkIn);
+  document.getElementById('qrOut').src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=' + encodeURIComponent(linkOut);
+}
+renderQR();
+</script>
+</body>
+</html>
