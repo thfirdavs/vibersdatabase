@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vibes Room — Admin Panel</title>
+<style>
+  :root {
+    --bg: #0f111a;
+    --surface: #181b28;
+    --surface-2: #212536;
+    --border: rgba(255,255,255,0.08);
+    --text: #f3f5fc;
+    --muted: #8e97b2;
+    --primary: #6366f1;
+    --ok: #10b981;
+    --danger: #ef4444;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 'Inter', system-ui, -apple-system, Segoe UI, sans-serif;
+    padding: 18px;
+  }
+  main { max-width: 1160px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  h1 { margin: 0; font-size: 1.45rem; }
+  h2 { margin: 0 0 12px; font-size: 1.08rem; }
+  .muted { color: var(--muted); font-size: 0.88rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; }
+  .stat .num { font-size: 1.8rem; font-weight: 800; margin-top: 4px; }
+  input, button { font: inherit; border-radius: 10px; padding: 10px 14px; }
+  input { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); outline: none; }
+  input:focus { border-color: var(--primary); }
+  button { background: var(--primary); color: #fff; border: 0; font-weight: 700; cursor: pointer; }
+  button.secondary { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+  button.danger { background: var(--danger); padding: 6px 11px; font-size: 0.82rem; }
+  .layout { display: grid; grid-template-columns: 1fr 1.2fr; gap: 16px; }
+  @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 480px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; }
+  .badge-live { background: rgba(16,185,129,0.16); color: #34d399; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; }
+  .report { padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .report:last-child { border: 0; }
+  .hidden { display: none !important; }
+  a { color: #818cf8; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>⚡ Vibes Room · Admin Panel</h1>
+      <div class="muted" id="today">Boshqaruv markazi</div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <a href="index.html" class="secondary" style="padding:10px 14px;border-radius:10px;">← Saytga qaytish</a>
+      <button class="secondary hidden" id="refreshBtn">Yangilash</button>
+      <button class="secondary hidden" id="logout">Chiqish</button>
+    </div>
+  </header>
+
+  <section id="login" class="card" style="max-width:440px;margin:40px auto;">
+    <h2>Admin kirish</h2>
+    <p class="muted" style="margin-bottom:14px;">Code.gs ichida belgilangan admin parolini kiriting.</p>
+    <form id="loginForm" style="display:flex;gap:8px;">
+      <input id="password" type="password" placeholder="Admin paroli" style="flex:1;" required>
+      <button>Kirish</button>
+    </form>
+    <div id="loginNote" class="muted" style="margin-top:10px;"></div>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="stats" id="stats"></div>
+
+    <div class="layout">
+      <section class="card">
+        <h2>🟢 Hozir xonada</h2>
+        <div class="scroll"><table id="activeTable"></table></div>
+      </section>
+      <section class="card">
+        <h2>📅 Bugungi seanslar</h2>
+        <div class="scroll"><table id="todayTable"></table></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+        <h2 style="margin:0;">👥 A'zolar ro‘yxati</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input id="searchUser" placeholder="Ism yoki guruh qidirish...">
+          <button class="secondary" id="export">CSV eksport</button>
+        </div>
+      </div>
+      <div class="scroll"><table id="usersTable"></table></div>
+    </section>
+
+    <section class="card">
+      <h2>📝 Oxirgi hisobotlar</h2>
+      <div id="reports"></div>
+    </section>
+    <div id="msg" class="muted"></div>
+  </section>
+</main>
+
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbxsUHI8MUJaNRawjKb1Be56xoGEHSuj3gOBTmasPN23hJDzessEKqFDi3Vx0X-v1SNH/exec';
+const $ = id => document.getElementById(id);
+let adminToken = '';
+let cachedUsers = [];
+
+async function api(action, data = {}) {
+  const r = await fetch(API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, ...data })
+  });
+  return r.json();
+}
+
+function fmt(min) {
+  min = Math.round(min || 0);
+  const h = Math.floor(min / 60), m = min % 60;
+  return h ? `${h} soat ${m} daq` : `${m} daq`;
+}
+
+function renderTable(id, headers, rows) {
+  const t = $(id);
+  t.innerHTML = '';
+  const thead = t.createTHead().insertRow();
+  headers.forEach(h => { const th = document.createElement('th'); th.textContent = h; thead.appendChild(th); });
+  const tbody = t.createTBody();
+  if (!rows.length) {
+    const td = tbody.insertRow().insertCell();
+    td.colSpan = headers.length;
+    td.className = 'muted';
+    td.textContent = 'Ma’lumot topilmadi.';
+    return;
+  }
+  rows.forEach(r => {
+    const tr = tbody.insertRow();
+    r.forEach(cell => {
+      const td = tr.insertCell();
+      if (cell instanceof Node) td.appendChild(cell);
+      else td.innerHTML = cell ?? '—';
+    });
+  });
+}
+
+function renderUsers(list) {
+  renderTable('usersTable', ['Ism', 'Guruh', 'Shu hafta', 'Ro‘yxatdan o‘tgan'], list.map(u => [
+    `<strong>${u.name}</strong>`, u.group, fmt(u.weekMin), u.registered
+  ]));
+}
+
+function render(d) {
+  $('today').textContent = 'Bugungi sana: ' + d.today;
+  $('stats').innerHTML = '';
+  [
+    ['Jami a’zolar', d.stats.members],
+    ['Hozir xonada', d.stats.active],
+    ['Bugungi seanslar', d.stats.todaySessions],
+    ['Bugungi hisobotlar', d.stats.reportsToday],
+    ['Haftalik jami vaqt', fmt(d.stats.weekMinutes)]
+  ].forEach(([label, val]) => {
+    const div = document.createElement('div');
+    div.className = 'stat';
+    div.innerHTML = `<div class="muted">${label}</div><div class="num">${val}</div>`;
+    $('stats').appendChild(div);
+  });
+
+  renderTable('activeTable', ['Ism', 'Guruh', 'Kirgan vaqti'], d.active.map(x => [
+    `<strong>${x.name}</strong>`, x.group, `<span class="badge-live">${x.in.slice(11, 16)}</span>`
+  ]));
+
+  renderTable('todayTable', ['Ism', 'Kirish', 'Chiqish', 'Davomiyligi', 'Amal'], d.sessionsToday.map(x => {
+    let act = x.status;
+    if (x.status === 'Xonada') {
+      const btn = document.createElement('button');
+      btn.className = 'danger';
+      btn.textContent = 'Yopish';
+      btn.onclick = () => closeSession(x.row);
+      act = btn;
+    }
+    return [x.name, x.in.slice(11, 16), x.out ? x.out.slice(11, 16) : '—', x.status === 'Yakunlandi' ? fmt(x.min) : '—', act];
+  }));
+
+  cachedUsers = d.users;
+  renderUsers(cachedUsers);
+
+  const repBox = $('reports');
+  repBox.innerHTML = d.reports.length ? '' : '<p class="muted">Hisobotlar hali yo‘q.</p>';
+  d.reports.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'report';
+    div.innerHTML = `<strong>${r.name} <span class="muted">(${r.group}) · ${r.time}</span></strong><p style="margin:6px 0;white-space:pre-wrap;">${r.text}</p>` +
+      (r.link ? `<a href="${r.link}" target="_blank">Havolani ochish ↗</a>` : '');
+    repBox.appendChild(div);
+  });
+}
+
+async function refresh() {
+  const d = await api('adminData', { adminToken });
+  if (d.auth === false) { logout(); return; }
+  if (d.ok) render(d);
+  else $('msg').textContent = d.message || 'Xatolik';
+}
+
+async function closeSession(row) {
+  if (!confirm('Ushbu seansni admin sifatida yopasizmi?')) return;
+  const r = await api('adminCloseSession', { adminToken, row });
+  $('msg').textContent = r.message || '';
+  if (r.ok) await refresh();
+}
+
+function logout() {
+  adminToken = '';
+  $('dashboard').classList.add('hidden');
+  $('logout').classList.add('hidden');
+  $('refreshBtn').classList.add('hidden');
+  $('login').classList.remove('hidden');
+}
+
+$('searchUser').oninput = e => {
+  const q = e.target.value.toLowerCase().trim();
+  renderUsers(cachedUsers.filter(u => u.name.toLowerCase().includes(q) || u.group.toLowerCase().includes(q)));
+};
+
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  $('loginNote').textContent = 'Tekshirilmoqda...';
+  const r = await api('adminLogin', { password: $('password').value });
+  if (r.ok) {
+    adminToken = r.token;
+    $('password').value = '';
+    $('login').classList.add('hidden');
+    $('dashboard').classList.remove('hidden');
+    $('logout').classList.remove('hidden');
+    $('refreshBtn').classList.remove('hidden');
+    await refresh();
+  } else {
+    $('loginNote').textContent = r.message;
+  }
+};
+
+$('refreshBtn').onclick = refresh;
+$('logout').onclick = logout;
+
+$('export').onclick = () => {
+  const lines = [['Ism', 'Guruh', 'Haftalik_daqiqa', 'Royxatdan_otgan'], ...cachedUsers.map(u => [u.name, u.group, u.weekMin, u.registered])];
+  const csv = lines.map(row => row.map(v => '"' + String(v ?? '').replaceAll('"', '""') + '"').join(',')).join('\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'vibes-azolar.csv';
+  a.click();
+};
+</script>
+</body>
+</html>
